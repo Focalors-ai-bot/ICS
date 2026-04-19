@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能客服助手</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #e3e8ee;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            padding: 20px;
+        }
+
+        /* --- 左右布局外层容器 --- */
+        .app-layout {
+            display: flex;
+            width: 100%;
+            max-width: 1000px;
+            height: 85vh;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+        }
+
+        /* --- 左侧边栏：会话列表 --- */
+        .sidebar {
+            width: 260px;
+            background-color: #f5f7fa;
+            border-right: 1px solid #e5e7eb;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 16px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .new-chat-btn {
+            width: 100%;
+            padding: 10px;
+            background-color: #409eff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        .new-chat-btn:hover { background-color: #337ecc; }
+
+        .session-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .session-item {
+            padding: 12px 10px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #333;
+            transition: background 0.2s;
+        }
+
+        .session-item:hover { background-color: #e4e7ed; }
+        .session-item.active {
+            background-color: #ecf5ff;
+            color: #409eff;
+            font-weight: 500;
+            border-left: 3px solid #409eff;
+        }
+
+        .session-title {
+            font-size: 14px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 160px;
+        }
+
+        .delete-btn {
+            color: #f56c6c;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            display: none;
+            padding: 4px;
+        }
+        .session-item:hover .delete-btn { display: block; }
+
+        /* --- 右侧：聊天区域 --- */
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: white;
+        }
+
+        .chat-header {
+            background-color: white;
+            color: #333;
+            padding: 16px 20px;
+            font-size: 18px;
+            font-weight: 600;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background-color: #f9fafb;
+            scroll-behavior: smooth;
+        }
+
+        .message { margin-bottom: 16px; display: flex; align-items: flex-start; }
+        .message.user { justify-content: flex-end; }
+        .message.bot { justify-content: flex-start; }
+
+        .avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            overflow: hidden;
+            margin: 0 8px;
+            flex-shrink: 0;
+            border: 2px solid #f0f2f5;
+            background: white;
+        }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+        .message-content {
+            padding: 12px 16px;
+            border-radius: 12px;
+            line-height: 1.5;
+            font-size: 14px;
+            max-width: 70%;
+            word-wrap: break-word;
+        }
+
+        .user .message-content {
+            background-color: #409eff;
+            color: white;
+            border-top-right-radius: 4px;
+        }
+
+        .bot .message-content {
+            background-color: white;
+            color: #333;
+            border: 1px solid #e5e7eb;
+            border-top-left-radius: 4px;
+        }
+        .message-content img { max-width: 100%; border-radius: 8px; margin-top: 8px; display: block; }
+
+        .chat-input { padding: 16px; border-top: 1px solid #e5e7eb; background-color: white; }
+        .input-container { display: flex; gap: 10px; align-items: center; }
+
+        /* 图片上传与预览 */
+        .upload-btn { background: none; border: none; font-size: 22px; cursor: pointer; padding: 0 5px; color: #909399; transition: color 0.2s; }
+        .upload-btn:hover { color: #409eff; }
+        #image-input { display: none; }
+        .preview-container { display: none; padding: 10px 16px; background: #fdfdfd; border-top: 1px solid #e5e7eb; }
+        .preview-image-wrapper { position: relative; display: inline-block; }
+        .preview-image { height: 60px; border-radius: 8px; border: 1px solid #e5e7eb; object-fit: cover; }
+        .remove-image { position: absolute; top: -8px; right: -8px; background: #f56c6c; color: white; border-radius: 50%; width: 20px; height: 20px; text-align: center; line-height: 18px; cursor: pointer; font-size: 14px; font-weight: bold; }
+
+        #query-input { flex: 1; padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 24px; font-size: 14px; outline: none; }
+        #query-input:focus { border-color: #409eff; }
+        #send-btn { padding: 12px 24px; background-color: #409eff; color: white; border: none; border-radius: 24px; cursor: pointer; font-size: 14px; }
+        #send-btn:hover { background-color: #337ecc; }
+        #send-btn:disabled { background-color: #a0cfff; cursor: not-allowed; }
+
+        .loading { display: inline-flex; gap: 4px; padding-left: 8px; }
+        .loading-dot { width: 6px; height: 6px; background-color: #666; border-radius: 50%; animation: loading 1.4s infinite ease-in-out both; }
+        .loading-dot:nth-child(1) { animation-delay: -0.32s; }
+        .loading-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes loading { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+        .error-message { color: #f56c6c; font-style: italic; }
+    </style>
+</head>
+
+<body>
+    <div class="app-layout">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <button class="new-chat-btn" onclick="createNewSession()">+ 新建对话</button>
+            </div>
+            <div class="session-list" id="session-list">
+                </div>
+        </div>
+
+        <div class="chat-container">
+            <div class="chat-header">
+                <span id="current-session-title">智能客服助手</span>
+            </div>
+
+            <div class="chat-messages" id="chat-messages">
+                </div>
+
+            <div class="preview-container" id="preview-container">
+                <div class="preview-image-wrapper">
+                    <img id="preview-image" class="preview-image" src="" alt="预览">
+                    <div class="remove-image" onclick="removeImage()" title="移除图片">×</div>
+                </div>
+            </div>
+
+            <div class="chat-input">
+                <div class="input-container">
+                    <input type="file" id="image-input" accept="image/*" onchange="handleImageSelect(event)">
+                    <button class="upload-btn" onclick="document.getElementById('image-input').click()" title="上传图片">🖼️</button>
+                    <input type="text" id="query-input" placeholder="请输入你的问题..." autocomplete="off">
+                    <button id="send-btn" onclick="sendMessage()">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSessionId = localStorage.getItem('current_session_id');
+        let isLoading = false;
+        let currentImageBase64 = null;
+
+        // 生成简短的Session ID
+        function generateSessionId() {
+            return 'sess-' + Math.random().toString(36).substr(2, 9);
+        }
+
+        // 初始化
+        async function init() {
+            await loadSessions();
+            if (!currentSessionId) {
+                createNewSession();
+            } else {
+                selectSession(currentSessionId);
+            }
+        }
+
+        // 载入左侧会话列表
+        async function loadSessions() {
+            try {
+                const res = await fetch('/sessions');
+                const data = await res.json();
+                const listEl = document.getElementById('session-list');
+                listEl.innerHTML = '';
+                
+                data.sessions.reverse().forEach(id => {
+                    const div = document.createElement('div');
+                    div.className = `session-item ${id === currentSessionId ? 'active' : ''}`;
+                    div.onclick = () => selectSession(id);
+                    div.innerHTML = `
+                        <div class="session-title">会话 ${id.slice(-5)}</div>
+                        <button class="delete-btn" onclick="deleteSession(event, '${id}')" title="删除">🗑️</button>
+                    `;
+                    listEl.appendChild(div);
+                });
+            } catch (err) {
+                console.error('加载会话列表失败', err);
+            }
+        }
+
+        // 创建新对话
+        function createNewSession() {
+            currentSessionId = generateSessionId();
+            localStorage.setItem('current_session_id', currentSessionId);
+            clearChatBox();
+            addGreeting();
+            loadSessions(); // 刷新高亮
+        }
+
+        // 选择/切换对话
+        async function selectSession(id) {
+            currentSessionId = id;
+            localStorage.setItem('current_session_id', id);
+            clearChatBox();
+            loadSessions(); // 刷新左侧高亮状态
+
+            try {
+                const res = await fetch(`/session/${id}`);
+                const data = await res.json();
+                if (data.history && data.history.length > 0) {
+                    renderHistory(data.history);
+                } else {
+                    addGreeting();
+                }
+            } catch (err) {
+                addGreeting();
+            }
+        }
+
+        // 渲染历史记录
+        function renderHistory(history) {
+            history.forEach(msg => {
+                let contentHtml = '';
+                if (Array.isArray(msg.content)) {
+                    msg.content.forEach(c => {
+                        if (c.type === 'text') contentHtml += c.text + '<br>';
+                        if (c.type === 'image_url') contentHtml += `<img src="${c.image_url.url}">`;
+                    });
+                } else {
+                    contentHtml = marked.parse(msg.content);
+                }
+                addMessage(msg.role, contentHtml, true);
+            });
+        }
+
+        // 删除对话
+        async function deleteSession(event, id) {
+            event.stopPropagation(); // 阻止触发 selectSession
+            if(!confirm('确定删除此对话吗？')) return;
+
+            try {
+                await fetch(`/session/${id}`, { method: 'DELETE' });
+                if (currentSessionId === id) {
+                    currentSessionId = null;
+                    localStorage.removeItem('current_session_id');
+                    createNewSession();
+                } else {
+                    loadSessions();
+                }
+            } catch (err) {
+                alert('删除失败');
+            }
+        }
+
+        function clearChatBox() {
+            document.getElementById('chat-messages').innerHTML = '';
+        }
+
+        function addGreeting() {
+            addMessage("bot", "你好！我是智能客服助手，支持发送文字和图片，有什么可以帮你的吗？", false);
+        }
+
+        // --- 图片处理逻辑 ---
+        function handleImageSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentImageBase64 = e.target.result;
+                document.getElementById('preview-image').src = currentImageBase64;
+                document.getElementById('preview-container').style.display = 'block';
+                scrollToBottom();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeImage() {
+            currentImageBase64 = null;
+            document.getElementById('image-input').value = '';
+            document.getElementById('preview-container').style.display = 'none';
+        }
+
+        function scrollToBottom() {
+            const chat = document.getElementById('chat-messages');
+            chat.scrollTop = chat.scrollHeight;
+            setTimeout(() => chat.scrollTop = chat.scrollHeight, 100);
+        }
+
+        // --- 核心发送逻辑 ---
+        async function sendMessage() {
+            const input = document.getElementById('query-input');
+            const sendBtn = document.getElementById('send-btn');
+            const query = input.value.trim();
+
+            if ((!query && !currentImageBase64) || isLoading) return;
+
+            // 渲染用户输入
+            let userDisplayContent = query;
+            if (currentImageBase64) {
+                if (query) userDisplayContent += '<br>';
+                userDisplayContent += `<img src="${currentImageBase64}" alt="上传图片">`;
+            }
+            addMessage("user", userDisplayContent, true);
+
+            const payload = { query: query, image: currentImageBase64 };
+
+            input.value = "";
+            removeImage();
+            isLoading = true;
+            sendBtn.disabled = true;
+            const loadingEl = addLoading();
+
+            try {
+                const response = await fetch(`/query/stream?session_id=${currentSessionId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error("请求失败，请重试");
+                
+                loadingEl.remove();
+                loadSessions(); // 刷新左侧列表确保当前会话在列表中
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder("utf-8");
+                let buffer = "";
+                let botEl = null;
+                let accumulated = "";
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const parts = buffer.split("\n\n");
+                    buffer = parts.pop();
+
+                    for (const part of parts) {
+                        if (!part.startsWith("data:")) continue;
+                        const jsonStr = part.replace("data:", "").trim();
+                        if (jsonStr === "[DONE]") continue;
+
+                        const data = JSON.parse(jsonStr);
+                        accumulated += data.content;
+                        const htmlContent = marked.parse(accumulated);
+
+                        if (!botEl) {
+                            botEl = addMessage("bot", htmlContent, true);
+                        } else {
+                            botEl.querySelector(".message-content").innerHTML = htmlContent;
+                        }
+                        scrollToBottom();
+                    }
+                }
+            } catch (err) {
+                if(loadingEl) loadingEl.remove();
+                addMessage("bot", `<span class="error-message">错误：${err.message}</span>`, true);
+            } finally {
+                isLoading = false;
+                sendBtn.disabled = false;
+                scrollToBottom();
+            }
+        }
+
+        // --- 渲染消息节点 ---
+        function addMessage(type, content, isHtml = true) {
+            const chat = document.getElementById('chat-messages');
+            const msg = document.createElement("div");
+            msg.className = `message ${type}`;
+
+            const avatar = document.createElement("div");
+            avatar.className = "avatar";
+            const fallbackSVG = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzQwOWVmZiI+PHBhdGggZD0iTTEyIDJhMTAgMTAgMCAxIDAgMTAgMTAgMTAgMTAgMCAwIDAtMTAgMTB6bTAgMThhOCA4IDAgMSAxIDgtOCA4IDggMCAwIDEtOCA4em0wLTE0YTYgNiAwIDEgMCA2IDYgNiA2IDAgMCAwLTYgNnoiLz48L3N2Zz4=";
+            
+            avatar.innerHTML = `<img src="/static/avatar/${type}.png" alt="${type}" onerror="this.src='${fallbackSVG}'">`;
+
+            const contentDiv = document.createElement("div");
+            contentDiv.className = "message-content";
+            if (isHtml) contentDiv.innerHTML = content;
+            else contentDiv.textContent = content;
+
+            if (type === "user") {
+                msg.appendChild(contentDiv);
+                msg.appendChild(avatar);
+            } else {
+                msg.appendChild(avatar);
+                msg.appendChild(contentDiv);
+            }
+
+            chat.appendChild(msg);
+            scrollToBottom();
+            return msg;
+        }
+
+        function addLoading() {
+            const html = `<div class="loading"><div class="loading-dot"></div><div class="loading-dot"></div><div class="loading-dot"></div></div>`;
+            return addMessage("bot", html, true);
+        }
+
+        document.getElementById("query-input").addEventListener("keypress", e => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // 启动应用
+        window.onload = init;
+    </script>
+</body>
+</html>

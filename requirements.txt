@@ -1,0 +1,38 @@
+# Web 框架
+fastapi
+uvicorn
+
+# LangChain / LangGraph
+langchain-core
+langchain-openai
+langchain-google-genai
+langchain-neo4j
+langgraph
+
+# LLM
+openai
+
+# 数据库 / 缓存
+redis
+neo4j
+
+# 嵌入模型
+sentence-transformers
+torch
+transformers
+numpy
+
+# MinIO 对象存储
+minio
+
+# 爬虫
+playwright
+playwright-stealth
+pyautogui
+keyboard
+
+# 工具
+python-dotenv
+pydantic
+faker
+tqdm
